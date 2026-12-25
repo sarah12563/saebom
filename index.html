@@ -41,6 +41,14 @@ let asking = false;     // 취소 확인 중
 let fresh = false;      // 취소 후 새 번호 받기 화면
 let busy = false;
 let lastKey = '';
+// 호출 소리: 손님이 화면을 누를 때까지(최대 3분) 8초마다 다시 울린다.
+let ringing = false, ringAt = 0;
+setInterval(() => {
+  if (!ringing || document.hidden) return;
+  if (Date.now() - ringAt > 180000) { ringing = false; return; }
+  ding(3);
+}, 8000);
+addEventListener('pointerdown', () => { ringing = false; }, { passive: true });
 let viewMain = '';     // 호출 중 '대기 현황 보기'를 누른 호출(번호:호출시각). 새로 부르면 다시 빨간 화면.
 
 const RULES = `<div class="rule"><b>번호 받기 전에 꼭 읽어 주세요</b><ol>
@@ -82,16 +90,17 @@ function render() {
 
   const callId = t.no + ':' + t.ca;
   if (t.st === 'called' && viewMain !== callId) {
-    $('layer').innerHTML = `<div class="call pulse"><div class="msg">들어오세요</div><div class="no">${esc(t.no)}</div>
+    $('layer').innerHTML = `<div class="call pulse"><div class="msg">지금 가게 안으로<br>들어오세요</div><div class="no">${esc(t.no)}</div>
       <div class="sub">입구에서 이 화면을 보여주세요 · ${esc(t.sz)}명<br>안 계시면 다음 손님이 먼저 들어가요</div>
       <div class="clock" id="clk"></div>
+      <div class="sub" style="opacity:.8">화면을 한 번 누르면 소리가 멈춰요</div>
       <button class="swap" data-a="to-main">🏠 대기 현황 보기</button></div>`;
     tickClock();
     $('main').innerHTML = '';
     return;
   }
   if (t.st === 'called') {
-    $('main').innerHTML = `<button class="callbar" data-a="to-call">🔴 지금 들어오세요! <b>${esc(t.no)}번</b><small>눌러서 호출 화면 보기</small></button>
+    $('main').innerHTML = `<button class="callbar" data-a="to-call">🔴 지금 가게 안으로 들어오세요! <b>${esc(t.no)}번</b><small>눌러서 호출 화면 보기</small></button>
       <div class="tvs">${board(data.b, t.no)}</div>${cancelUI}`;
     return;
   }
@@ -102,7 +111,7 @@ function render() {
     return;
   }
   if (t.st === 'done') {
-    $('main').innerHTML = `<div class="done"><div class="t">어서 오세요!</div><p>새해 복 많이 받으세요.</p></div>`;
+    $('main').innerHTML = `<div class="done"><div class="t">어서 오세요!</div><p>새해 복 많이 받으세요.</p></div><button class="cancel" data-a="again">새로 줄서기 (다시 번호 받기)</button>`;
     return;
   }
   if (t.st === 'cancelled') {
@@ -139,7 +148,9 @@ function alerts() {
   }
   if (t.st === 'called' && t.ca && store.get('sb_called') !== id + ':' + t.ca) {
     store.set('sb_called', id + ':' + t.ca); ding(3);
+    ringing = true; ringAt = Date.now();
   }
+  if (t.st !== 'called') ringing = false;
   keepAwake((t.st === 'waiting' && t.ah <= NEAR) || t.st === 'called' || t.st === 'passed');
 }
 
