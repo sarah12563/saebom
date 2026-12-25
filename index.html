@@ -15,6 +15,7 @@
     <div><h1>새봄떡국국수</h1><small>27년 정미년 늘 웃음과 평안이 함께하길 바랍니다.</small></div>
     <div id="badge"></div>
   </header>
+  <details class="rulebox" id="rulebox" hidden><summary>📋 이용 안내 <span>눌러서 보기</span></summary><div id="rulebody"></div></details>
   <main class="body" id="main"><p class="hint">불러오는 중…</p></main>
 </div>
 <div id="layer"></div>
@@ -48,6 +49,8 @@ const RULES = `<div class="rule"><b>번호 받기 전에 꼭 읽어 주세요</b
   <li>내부가 협소해 <b style="display:inline">1~2분은 합석</b>을 부탁드릴 수 있는 점 양해 부탁드려요. 이때는 순서보다 먼저 부를 수 있어요.</li>
   <li><b style="display:inline">포장</b>은 번호 없이 가게 안 직원에게 메뉴를 말씀해 주세요.</li></ol></div>`;
 
+$('rulebody').innerHTML = RULES.replace('<b>번호 받기 전에 꼭 읽어 주세요</b>', '');
+
 function render() {
   const t = data && data.t;
   const key = JSON.stringify([data, asking, fresh, busy, SB.audioOn()]);
@@ -56,10 +59,12 @@ function render() {
   $('layer').innerHTML = '';
   $('badge').innerHTML = '';
 
+  $('rulebox').hidden = true;
   if (!SB.ready) { $('main').innerHTML = '<p class="notice">아직 준비 중이에요. 직원에게 말씀해 주세요.</p>'; return; }
   if (!data) { $('main').innerHTML = '<p class="hint">불러오는 중…</p>'; return; }
 
   const active = t && !(fresh && (t.st === 'cancelled' || t.st === 'done'));
+  $('rulebox').hidden = !active;
   if (!active) {
     if (!data.acc) { $('main').innerHTML = RULES.replace('<b>번호 받기 전에 꼭 읽어 주세요</b>', '<b>안내</b>') + '<p class="notice">지금은 대기 접수를 받지 않아요.<br>가게 직원에게 문의해 주세요.</p>'; return; }
     $('main').innerHTML = RULES + `<p class="q1">몇 분이세요? <small>누르면 바로 번호가 나와요</small></p>
