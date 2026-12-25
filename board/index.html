@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>지금 들어오세요 · 새봄떡국국수</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../style.css">
+<style>
+html,body{background:#0f0b09}
+.tvs{min-height:100dvh;border-radius:0;padding:max(4vmin,16px);display:flex;flex-direction:column;gap:2vmin}
+.tvs h5{font-size:clamp(32px,8vmin,90px)}
+.tvs p{font-size:clamp(15px,3vmin,28px);margin:0}
+.tvs .col{flex:1.4;padding:2.5vmin 3vmin;display:flex;flex-direction:column}
+.tvs .next{flex:1;margin:0;padding:2vmin 3vmin}
+.tvs b{font-size:clamp(16px,3.4vmin,34px)}
+.tvs .col .nums{font-size:clamp(56px,17vmin,220px);gap:0 .45em;align-content:center;flex:1}
+.tvs .next .nums{font-size:clamp(36px,9vmin,120px);gap:0 .45em}
+.tvs .nums i{font-size:clamp(16px,3vmin,30px)}
+@media(orientation:landscape){.tvs{display:grid;grid-template-columns:1.3fr 1fr;grid-template-rows:auto 1fr}
+.tvs .hd{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="tvs" id="tv"></div>
+<div id="off" class="offline" hidden>연결 확인 중…</div>
+
+<script src="../config.js"></script>
+<script src="../common.js"></script>
+<script>
+{
+const { rpc, poller, keepAwake, board } = SB;
+const $ = id => document.getElementById(id);
+let lastKey = '';
+function show(b) {
+  const k = JSON.stringify(b);
+  if (k === lastKey) return;
+  lastKey = k;
+  $('tv').innerHTML = board(b);
+}
+if (!SB.ready) $('tv').innerHTML = '<h5>준비 중</h5><p>config.js에 Supabase 주소와 키를 넣어 주세요.</p>';
+else {
+  show({ called: [], next: [] });
+  poller(async () => {
+    try { show(await rpc('get_board')); $('off').hidden = true; } catch (e) { $('off').hidden = false; return 5000; }
+    return 3000;
+  }).start();
+  keepAwake(true);
+  addEventListener('pointerdown', () => keepAwake(true));
+}
+}
+</script>
+</body>
+</html>
