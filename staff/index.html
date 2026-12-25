@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>대기 관리 · 새봄떡국국수</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../style.css">
+<style>
+.stat{display:flex;gap:8px;margin-bottom:12px;font-size:15px}
+.stat span{flex:1;background:var(--soft);border-radius:12px;padding:8px;text-align:center}
+.stat b{font-size:22px;margin-right:2px}
+h4{margin:16px 0 8px;font-size:14px;color:var(--sub);font-weight:700}
+.q{list-style:none;margin:0;padding:0}
+.q li{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:8px;background:var(--card)}
+.q li.called{border-color:var(--yolk);background:#fff8e1}
+.q li.small{box-shadow:inset 5px 0 0 #2a62c9}
+.q li.cut{border:0;border-top:2px dashed var(--yolk);border-radius:0;justify-content:center;font-size:13px;color:var(--sub);padding:6px 0;margin:4px 0 10px;background:none}
+.n{font:400 32px/1 "Black Han Sans",sans-serif;min-width:1.8em}
+.who{flex:1;font-size:22px;font-weight:700;white-space:nowrap}
+.who small{font-size:12px;color:var(--sub);font-weight:500;margin-left:4px}
+.q button{min-height:48px;min-width:62px;padding:0 12px;border-radius:10px;border:0;font-weight:700;cursor:pointer;font-size:16px}
+.b-call{background:var(--ink);color:#fff}
+.b-in{background:var(--ok);color:#fff}
+.b-pass{background:var(--soft)}
+.empty{color:var(--sub);justify-content:center;font-size:14px}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--sub);font-size:15px;min-height:48px;display:flex;align-items:center}
+.add{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.add button{min-height:52px;border-radius:10px;border:1.5px dashed var(--line);background:transparent;font-weight:700;cursor:pointer;font-size:16px}
+.toast{font-size:16px;background:var(--ink);color:#fff;border-radius:10px;padding:10px 12px;margin-top:8px;font-weight:700}
+.undo{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:12px;padding:6px 6px 6px 12px;margin-bottom:12px;font-size:14px}
+.undo span{flex:1}
+.undo button{min-height:40px;border-radius:8px;border:0;background:var(--ink);color:#fff;font-weight:700;padding:0 12px;cursor:pointer}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:28px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--sub)}
+.foot button{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:transparent;padding:0 12px;cursor:pointer;font-weight:700}
+.closed{background:var(--red);color:#fff;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:700;text-align:center}
+.keyform input{width:100%;font-size:16px;padding:12px;border-radius:10px;border:1.5px solid var(--line);margin:8px 0}
+.keyform button{width:100%;min-height:52px;border-radius:12px;border:0;background:var(--ink);color:#fff;font-weight:700;font-size:16px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top"><div><h1>대기 관리</h1><small>새봄떡국국수 · 홀</small></div></header>
+  <main class="body" id="main"><p class="hint">불러오는 중…</p></main>
+</div>
+<div id="off" class="offline" hidden>연결 확인 중…</div>
+
+<script src="../config.js"></script>
+<script src="../common.js"></script>
+<script>
+{
+const { NEAR, rpc, poller, keepAwake, esc, store } = SB;
+const $ = id => document.getElementById(id);
+
+// 직원 링크(…/staff/#key=…)로 처음 열면 키를 저장하고 주소에서 지운다.
+const m = location.hash.match(/key=([A-Za-z0-9]+)/);
+if (m) { store.set('sb_staff_key', m[1]); history.replaceState(null, '', location.pathname); }
+let key = store.get('sb_staff_key');
+
+let data = null, toast = '', last = null, openPass = false, openAdd = false, needKey = !key, busy = false, lastKey = '';
+const ACT = { call: '호출', done: '입장', pass: '패스' };
+
+function ahead(r, rows) { return rows.filter(x => x.no < r.no && (x.st === 'waiting' || x.st === 'called')).length; }
+
+function row(r) {
+  const c = r.st === 'called', p = r.st === 'passed';
+  const btns = c ? `<button class="b-in" data-a="done" data-id="${r.id}">입장</button><button class="b-pass" data-a="pass" data-id="${r.id}">패스</button>`
+    : p ? `<button class="b-in" data-a="done" data-id="${r.id}">입장</button><button class="b-pass" data-a="call" data-id="${r.id}">재호출</button>`
+    : `<button class="b-call" data-a="call" data-id="${r.id}">호출</button>`;
+  return `<li class="${c ? 'called' : ''} ${r.sz <= 2 && r.st === 'waiting' ? 'small' : ''}"><span class="n">${esc(r.no)}</span>
+    <span class="who">${esc(r.sz)}명${r.src === 'staff' ? '<small>종이</small>' : ''}</span>${btns}</li>`;
+}
+
+function render() {
+  const k = JSON.stringify([data, toast, last, needKey, busy]);
+  if (k === lastKey) return;
+  lastKey = k;
+  if (!SB.ready) { $('main').innerHTML = '<p class="notice">config.js에 Supabase 주소와 키를 먼저 넣어 주세요.</p>'; return; }
+  if (needKey) {
+    $('main').innerHTML = `<form class="keyform" id="kf"><p><b>직원 키를 넣어 주세요</b><br><span class="hint">처음 한 번만 넣으면 이 폰에 저장돼요.</span></p>
+      <input id="ki" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="직원 키"><button>확인</button></form>`;
+    return;
+  }
+  if (!data) { $('main').innerHTML = '<p class="hint">불러오는 중…</p>'; return; }
+  const rows = data.rows || [];
+  const w = rows.filter(r => r.st === 'waiting'), c = rows.filter(r => r.st === 'called'), p = rows.filter(r => r.st === 'passed');
+  const people = w.reduce((a, r) => a + r.sz, 0);
+  const lastRow = last && rows.find(r => r.id === last.id);
+  $('main').innerHTML = `
+    ${data.acc ? '' : '<div class="closed">지금 접수 마감 상태예요 (손님 QR 발급 안 됨)</div>'}
+    <div class="stat"><span><b>${w.length}</b>팀 대기</span><span><b>${people}</b>명 대기</span><span><b>${esc(data.done)}</b>팀 입장</span></div>
+    ${last ? `<div class="undo"><span>방금: ${esc(last.no)}번 ${esc(last.label)}</span>${lastRow && lastRow.pv ? `<button data-a="undo" data-id="${last.id}">되돌리기</button>` : ''}</div>` : ''}
+    ${c.length ? `<h4>호출함 · 오면 입장</h4><ul class="q">${c.map(row).join('')}</ul>` : ''}
+    <h4>대기 중 <span style="font-weight:500">· 파란 줄 = 1~2명(합석 가능)</span></h4>
+    <ul class="q">${w.map((r, i) => row(r) + (ahead(r, rows) <= NEAR && w[i + 1] && ahead(w[i + 1], rows) > NEAR
+        ? '<li class="cut">↑ 가게 앞 대기 안내됨 · ↓ 아직 멀리 있을 수 있음</li>' : '')).join('') || '<li class="empty">대기 중인 팀이 없어요</li>'}</ul>
+    <details id="pd" ${openPass ? 'open' : ''}><summary>패스된 번호 ${p.length}개</summary><ul class="q">${p.map(row).join('') || '<li class="empty">없음</li>'}</ul></details>
+    <details id="ad" ${openAdd ? 'open' : ''}><summary>폰 없는 손님 직접 등록</summary>
+      <div class="add">${[1,2,3,4,5,6,7,8].map(n => `<button data-add="${n}">${n}명</button>`).join('')}</div>
+      ${toast ? `<div class="toast">${esc(toast)}</div>` : ''}</details>
+    <div class="foot"><span>손님 접수: <b>${data.acc ? '받는 중' : '마감'}</b></span>
+      <button data-acc="${data.acc ? 0 : 1}">${data.acc ? '접수 마감하기' : '접수 다시 받기'}</button></div>`;
+}
+
+function got(res) { data = res; $('off').hidden = true; render(); }
+function fail(e) {
+  if (e && e.staffKey) { store.del('sb_staff_key'); key = null; needKey = true; data = null; render(); return; }
+  $('off').hidden = false;
+}
+
+const poll = poller(async () => {
+  if (!SB.ready || needKey) return 0;
+  try { got(await rpc('staff_list', { p_key: key })); } catch (e) { fail(e); return 5000; }
+  return 3000;
+});
+
+document.addEventListener('toggle', e => {
+  if (e.target.id === 'pd') openPass = e.target.open;
+  if (e.target.id === 'ad') openAdd = e.target.open;
+}, true);
+
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const v = ($('ki').value || '').trim().replace(/[^A-Za-z0-9]/g, '');
+  if (!v) return;
+  key = v; store.set('sb_staff_key', v); needKey = false; render(); poll.start(); keepAwake(true);
+});
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || busy || needKey) return;
+  busy = true;
+  try {
+    if (b.dataset.a) {
+      const id = +b.dataset.id, a = b.dataset.a;
+      const r = (data.rows || []).find(x => x.id === id);
+      const res = await rpc('staff_act', { p_key: key, p_id: id, p_action: a });
+      last = a === 'undo' ? null : { id, no: r ? r.no : '', label: ACT[a] };
+      toast = ''; got(res);
+    } else if (b.dataset.add) {
+      const res = await rpc('staff_issue', { p_key: key, p_size: +b.dataset.add });
+      toast = `${res.no}번 발급 — 종이에 적어 드리세요`; last = null; got(res.list);
+    } else if (b.dataset.acc) {
+      got(await rpc('staff_set_accepting', { p_key: key, p_on: b.dataset.acc === '1' }));
+    }
+  } catch (err) { fail(err); }
+  busy = false; render();
+});
+
+render();
+if (!needKey) { poll.start(); keepAwake(true); }
+}
+</script>
+</body>
+</html>
