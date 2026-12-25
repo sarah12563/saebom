@@ -20,7 +20,9 @@ html,body{background:#0f0b09}
 .tvs .next .nums{font-size:clamp(36px,9vmin,120px);gap:0 .45em}
 .tvs .nums i{font-size:clamp(16px,3vmin,30px)}
 @media(orientation:landscape){.tvs{display:grid;grid-template-columns:1.3fr 1fr;grid-template-rows:auto 1fr}
-.tvs .hd{grid-column:1/-1}}
+.tvs .hd,.tvs .reqr2{grid-column:1/-1}}
+.tvs .reqr2{color:#f3e7d6;font-size:clamp(14px,2.6vmin,26px)!important;margin:0;text-align:center;opacity:.9}
+.tvs .reqr2 b{display:inline;font-size:inherit;color:var(--yolk)}
 </style>
 </head>
 <body>
@@ -38,7 +40,7 @@ function show(b) {
   const k = JSON.stringify(b);
   if (k === lastKey) return;
   lastKey = k;
-  $('tv').innerHTML = board(b);
+  $('tv').innerHTML = board(b) + '<p class="reqr2">📌 창을 닫았어도 <b>같은 폰 카메라로 QR을 다시 찍으면</b> 내 번호가 그대로 나와요</p>';
 }
 if (!SB.ready) $('tv').innerHTML = '<h5>준비 중</h5><p>config.js에 Supabase 주소와 키를 넣어 주세요.</p>';
 else {
