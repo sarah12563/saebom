@@ -97,7 +97,7 @@ function render() {
     ${data.acc ? '' : '<div class="closed">지금 접수 마감 상태예요 (손님 QR 발급 안 됨)</div>'}
     <div class="stat"><span><b>${w.length}</b>팀 대기</span><span><b>${people}</b>명 대기</span><span><b>${esc(data.done)}</b>팀 입장</span></div>
     ${last ? `<div class="undo"><span>방금: ${esc(last.no)}번 ${esc(last.label)}</span>${lastRow && lastRow.pv ? `<button data-a="undo" data-id="${last.id}">되돌리기</button>` : ''}</div>` : ''}
-    ${c.length ? `<h4>호출함 · 오면 입장</h4><ul class="q">${c.map(row).join('')}</ul>` : ''}
+    ${c.length ? `<h4>호출함 (가게 안 대기 ${c.length}팀) · 자리 나면 입장 · 안 오면 패스</h4><ul class="q">${c.map(row).join('')}</ul>` : ''}
     <h4>대기 중 <span style="font-weight:500">· 파란 줄 = 1~2명(합석 가능)</span></h4>
     <ul class="q">${w.map((r, i) => row(r) + (ahead(r, rows) <= NEAR && w[i + 1] && ahead(w[i + 1], rows) > NEAR
         ? '<li class="cut">↑ 가게 앞 대기 안내됨 · ↓ 아직 멀리 있을 수 있음</li>' : '')).join('') || '<li class="empty">대기 중인 팀이 없어요</li>'}</ul>
