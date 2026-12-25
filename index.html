@@ -50,7 +50,7 @@ const RULES = `<div class="rule"><b>번호 받기 전에 꼭 읽어 주세요</b
 
 function render() {
   const t = data && data.t;
-  const key = JSON.stringify([data, asking, fresh, busy]);
+  const key = JSON.stringify([data, asking, fresh, busy, SB.audioOn()]);
   if (key === lastKey) return;
   lastKey = key;
   $('layer').innerHTML = '';
@@ -96,11 +96,13 @@ function render() {
     return;
   }
   // waiting
+  const soundBtn = SB.audioOn() ? '' : `<button class="soundbar" data-a="sound">🔔 여기를 눌러 알림 소리 켜기<small>안 누르면 차례가 와도 소리가 나지 않아요</small></button>`;
   $('main').innerHTML = `
+    ${soundBtn}
     ${near ? `<div class="nearbar">곧 차례예요!<br>가게 앞으로 와 주세요<small>미리 주문을 받아 드려요. 불렀을 때 안 계시면 다음 손님이 먼저 들어가요.</small></div>` : ''}
     <div class="tvs">${board(data.b, t.no)}</div>
     <div class="ahead">내 앞 <b>${esc(t.ah)}</b>팀</div>
-    ${near ? '' : `<p class="hint">내 앞이 ${NEAR}팀이 되면 위에 노란 알림이 뜨고 소리가 나요. 이 화면을 켜 두세요. 아이폰은 무음 모드면 소리가 나지 않아요.</p>`}
+    ${near ? '' : `<p class="hint">내 앞이 ${NEAR}팀이 되면 위에 노란 알림이 뜨고 소리가 나요. 이 화면을 켜 두세요. 소리를 크게 해 두세요. (아이폰은 진동이 지원되지 않아요)</p>`}
     ${!near && t.sz <= 2 ? `<p class="hint"><b>1~2분은 합석으로 먼저 부를 수 있어요.</b> 가게 가까이 계셔 주세요.</p>` : ''}
     ${cancelUI}`;
 }
@@ -163,11 +165,14 @@ document.addEventListener('click', async e => {
     try { got(await rpc('cancel_my_ticket', { p_secret: secret })); } catch (err) { $('off').hidden = false; }
     render();
   }
+  if (a === 'sound') { unlockAudio(); setTimeout(() => { ding(1); lastKey = ''; render(); }, 150); }
   if (a === 'again') { fresh = true; render(); poll.start(); }
 });
 
 render();
 poll.start();
+// 다른 앱에 다녀오면 소리가 잠길 수 있어, 돌아올 때 다시 확인
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { lastKey = ''; render(); }, 300); });
 }
 </script>
 </body>

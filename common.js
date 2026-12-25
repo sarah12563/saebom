@@ -48,12 +48,20 @@ window.SB = (() => {
     return { now: run, stop() { stopped = true; clearTimeout(timer); }, start() { stopped = false; run(); } };
   }
 
-  // 소리: 브라우저는 사용자가 한 번 눌러야 소리를 허락하므로, 아무 탭이나 오면 깨워 둔다.
+  // 소리: 브라우저는 사용자가 한 번 눌러야 소리를 허락하므로, 탭할 때마다 깨워 둔다.
+  // 아이폰(iOS 17+)은 audioSession을 playback으로 두면 무음 스위치와 상관없이 소리가 난다.
   let ac = null;
   function unlockAudio() {
-    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {}
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state !== 'running') ac.resume();
+      const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource();
+      s.buffer = b; s.connect(ac.destination); s.start(0);
+    } catch (e) {}
   }
-  addEventListener('pointerdown', unlockAudio, { passive: true });
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, unlockAudio, { passive: true }));
+  function audioOn() { return !!ac && ac.state === 'running'; }
   function ding(times) {
     try {
       unlockAudio();
@@ -100,5 +108,5 @@ window.SB = (() => {
     <div class="col"><b>호출된 번호</b><div class="nums">${nums(b && b.called, mine)}</div></div>
     <div class="next"><b>곧 차례 · 가게 앞에서 기다려 주세요</b><div class="nums">${nums(b && b.next, mine)}</div></div>`;
 
-  return { cfg, ready, NEAR, FAR, rpc, poller, ding, unlockAudio, keepAwake, esc, store, board };
+  return { cfg, ready, NEAR, FAR, rpc, poller, ding, unlockAudio, audioOn, keepAwake, esc, store, board };
 })();
