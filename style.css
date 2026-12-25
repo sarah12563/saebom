@@ -32,6 +32,7 @@ button:focus-visible{outline:3px solid var(--yolk);outline-offset:2px}
 .myno b{display:block;font:400 32px/1 "Black Han Sans",sans-serif;margin:2px 0}
 .myno.hot{background:var(--yolk);color:var(--ink)}
 .nearbar{background:var(--yolk);color:var(--ink);border-radius:14px;padding:12px 14px;margin-bottom:12px;font:400 24px/1.25 "Black Han Sans",sans-serif}
+.reqr{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.5;margin:12px 0 0}
 .soundbar{display:block;width:100%;background:var(--ink);color:#fff;border:0;border-radius:14px;padding:14px;margin-bottom:12px;font:400 22px/1.25 "Black Han Sans",sans-serif;cursor:pointer}
 .soundbar small{display:block;font:500 14px/1.4 "Noto Sans KR",sans-serif;opacity:.8;margin-top:4px}
 .nearbar small{display:block;font:500 15px/1.45 "Noto Sans KR",sans-serif;margin-top:4px}
