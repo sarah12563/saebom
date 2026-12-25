@@ -21,7 +21,7 @@ h4{margin:16px 0 8px;font-size:14px;color:var(--sub);font-weight:700}
 .n{font:400 32px/1 "Black Han Sans",sans-serif;min-width:1.8em}
 .who{flex:1;font-size:22px;font-weight:700;white-space:nowrap}
 .who small{font-size:12px;color:var(--sub);font-weight:500;margin-left:4px}
-.q button{min-height:48px;min-width:62px;padding:0 12px;border-radius:10px;border:0;font-weight:700;cursor:pointer;font-size:16px}
+.q button{min-height:48px;min-width:56px;padding:0 10px;border-radius:10px;border:0;font-weight:700;cursor:pointer;font-size:16px}
 .b-call{background:var(--ink);color:#fff}
 .b-in{background:var(--ok);color:#fff}
 .b-pass{background:var(--soft)}
@@ -38,6 +38,10 @@ summary{cursor:pointer;color:var(--sub);font-size:15px;min-height:48px;display:f
 .foot button{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:transparent;padding:0 12px;cursor:pointer;font-weight:700}
 .closed{background:var(--red);color:#fff;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:700;text-align:center}
 .keyform input{width:100%;font-size:16px;padding:12px;border-radius:10px;border:1.5px solid var(--line);margin:8px 0}
+.rep{width:100%;border-collapse:collapse;margin:8px 0;font-size:15px;text-align:center}
+.rep th,.rep td{border-bottom:1px solid var(--line);padding:8px 4px}
+.rep td small{display:block;color:var(--sub);font-size:12px}
+.repbtn{width:100%;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-size:15px;cursor:pointer;margin-bottom:8px}
 .keyform button{width:100%;min-height:52px;border-radius:12px;border:0;background:var(--ink);color:#fff;font-weight:700;font-size:16px;cursor:pointer}
 </style>
 </head>
@@ -60,14 +64,14 @@ const m = location.hash.match(/key=([A-Za-z0-9]+)/);
 if (m) { store.set('sb_staff_key', m[1]); history.replaceState(null, '', location.pathname); }
 let key = store.get('sb_staff_key');
 
-let data = null, toast = '', last = null, openPass = false, openAdd = false, needKey = !key, busy = false, lastKey = '';
+let data = null, toast = '', last = null, openPass = false, openAdd = false, needKey = !key, busy = false, lastKey = '', report = null, openRep = false;
 const ACT = { call: '호출', done: '입장', pass: '패스' };
 
 function ahead(r, rows) { return rows.filter(x => x.no < r.no && (x.st === 'waiting' || x.st === 'called')).length; }
 
 function row(r) {
   const c = r.st === 'called', p = r.st === 'passed';
-  const btns = c ? `<button class="b-in" data-a="done" data-id="${r.id}">입장</button><button class="b-pass" data-a="pass" data-id="${r.id}">패스</button>`
+  const btns = c ? `<button class="b-call" data-a="call" data-id="${r.id}">호출</button><button class="b-in" data-a="done" data-id="${r.id}">입장</button><button class="b-pass" data-a="pass" data-id="${r.id}">패스</button>`
     : p ? `<button class="b-in" data-a="done" data-id="${r.id}">입장</button><button class="b-pass" data-a="call" data-id="${r.id}">재호출</button>`
     : `<button class="b-call" data-a="call" data-id="${r.id}">호출</button>`;
   return `<li class="${c ? 'called' : ''} ${r.sz <= 2 && r.st === 'waiting' ? 'small' : ''}"><span class="n">${esc(r.no)}</span>
@@ -75,7 +79,7 @@ function row(r) {
 }
 
 function render() {
-  const k = JSON.stringify([data, toast, last, needKey, busy]);
+  const k = JSON.stringify([data, toast, last, needKey, busy, report]);
   if (k === lastKey) return;
   lastKey = k;
   if (!SB.ready) { $('main').innerHTML = '<p class="notice">config.js에 Supabase 주소와 키를 먼저 넣어 주세요.</p>'; return; }
@@ -102,7 +106,19 @@ function render() {
       <div class="add">${[1,2,3,4,5,6,7,8].map(n => `<button data-add="${n}">${n}명</button>`).join('')}</div>
       ${toast ? `<div class="toast">${esc(toast)}</div>` : ''}</details>
     <div class="foot"><span>손님 접수: <b>${data.acc ? '받는 중' : '마감'}</b></span>
-      <button data-acc="${data.acc ? 0 : 1}">${data.acc ? '접수 마감하기' : '접수 다시 받기'}</button></div>`;
+      <button data-acc="${data.acc ? 0 : 1}">${data.acc ? '접수 마감하기' : '접수 다시 받기'}</button></div>
+    <details id="rd" ${openRep ? 'open' : ''}><summary>📊 날짜별 결산</summary>${reportHtml()}
+      <button class="repbtn" data-rep="1">결산 새로 불러오기</button></details>`;
+}
+
+function reportHtml() {
+  if (!report) return '<p class="hint">불러오는 중…</p>';
+  if (!report.length) return '<p class="hint">아직 기록이 없어요.</p>';
+  const md = d => { const [, m, dd] = String(d).split('-'); return `${+m}/${+dd}`; };
+  return `<table class="rep"><tr><th></th><th>입장</th><th>패스</th><th>취소</th><th>전체</th></tr>${report.map(r => `<tr>
+    <th>${esc(md(r.day))}</th><td>${esc(r.in_t)}팀<small>${esc(r.in_p)}명</small></td><td>${esc(r.pass_t)}팀<small>${esc(r.pass_p)}명</small></td>
+    <td>${esc(r.cancel_t)}팀<small>${esc(r.cancel_p)}명</small></td><td>${esc(r.all_t)}팀<small>${esc(r.all_p)}명</small></td></tr>`).join('')}</table>
+    <p class="hint">패스 = 불렀는데 끝까지 안 온 팀. 패스 후 다시 와서 입장하면 입장으로 셉니다.${report.some(r => r.left_t) ? ' 아직 대기 중인 팀은 표에 따로 없어요(전체에는 포함).' : ''}</p>`;
 }
 
 function got(res) { data = res; $('off').hidden = true; render(); }
@@ -120,7 +136,13 @@ const poll = poller(async () => {
 document.addEventListener('toggle', e => {
   if (e.target.id === 'pd') openPass = e.target.open;
   if (e.target.id === 'ad') openAdd = e.target.open;
+  if (e.target.id === 'rd') { openRep = e.target.open; if (openRep) loadReport(); }
 }, true);
+
+async function loadReport() {
+  try { report = await rpc('staff_report', { p_key: key }); } catch (e) { fail(e); }
+  render();
+}
 
 document.addEventListener('submit', e => {
   e.preventDefault();
@@ -142,6 +164,8 @@ document.addEventListener('click', async e => {
     } else if (b.dataset.add) {
       const res = await rpc('staff_issue', { p_key: key, p_size: +b.dataset.add });
       toast = `${res.no}번 발급 — 종이에 적어 드리세요`; last = null; got(res.list);
+    } else if (b.dataset.rep) {
+      report = null; render(); busy = false; await loadReport(); return;
     } else if (b.dataset.acc) {
       got(await rpc('staff_set_accepting', { p_key: key, p_on: b.dataset.acc === '1' }));
     }
