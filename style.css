@@ -57,6 +57,9 @@ button:focus-visible{outline:3px solid var(--yolk);outline-offset:2px}
 .call .msg{font:400 40px/1.15 "Black Han Sans",sans-serif}
 .call .no{font:400 min(44vw,200px)/1 "Black Han Sans",sans-serif}
 .call .sub{font-size:16px;opacity:.95}
+.call .swap{margin-top:22px;background:#fff;color:var(--red);border:0;border-radius:999px;padding:12px 22px;font-weight:700;font-size:17px;cursor:pointer}
+.callbar{display:block;width:100%;background:var(--red);color:#fff;border:0;border-radius:14px;padding:14px;margin-bottom:12px;font:400 24px/1.25 "Black Han Sans",sans-serif;cursor:pointer;animation:pu 1.2s ease-in-out infinite}
+.callbar small{display:block;font:500 14px/1.4 "Noto Sans KR",sans-serif;opacity:.9;margin-top:4px}
 .call .clock{font:700 24px/1 "Noto Sans KR";font-variant-numeric:tabular-nums;margin-top:16px}
 .pulse{animation:pu 1.2s ease-in-out infinite}
 @keyframes pu{50%{background:#e0524a}}
@@ -65,4 +68,4 @@ button:focus-visible{outline:3px solid var(--yolk);outline-offset:2px}
 .done .no{font:400 72px/1 "Black Han Sans",sans-serif;margin:16px 0}
 .notice{background:var(--soft);border-radius:14px;padding:16px;text-align:center;font-weight:700}
 .offline{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);background:#1d1712e6;color:#fff;font-size:13px;border-radius:99px;padding:6px 14px;z-index:9}
-@media(prefers-reduced-motion:reduce){.pulse{animation:none}}
+@media(prefers-reduced-motion:reduce){.pulse,.callbar{animation:none}}

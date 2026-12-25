@@ -41,6 +41,7 @@ let asking = false;     // 취소 확인 중
 let fresh = false;      // 취소 후 새 번호 받기 화면
 let busy = false;
 let lastKey = '';
+let viewMain = '';     // 호출 중 '대기 현황 보기'를 누른 호출(번호:호출시각). 새로 부르면 다시 빨간 화면.
 
 const RULES = `<div class="rule"><b>번호 받기 전에 꼭 읽어 주세요</b><ol>
   <li><b style="display:inline">내 앞 대기가 ${NEAR}팀이 되면</b> 가게 앞으로 와서 기다려 주세요. 미리 식사 주문을 받습니다.</li>
@@ -53,7 +54,7 @@ $('rulebody').innerHTML = RULES.replace('<b>번호 받기 전에 꼭 읽어 주�
 
 function render() {
   const t = data && data.t;
-  const key = JSON.stringify([data, asking, fresh, busy, SB.audioOn()]);
+  const key = JSON.stringify([data, asking, fresh, busy, SB.audioOn(), viewMain]);
   if (key === lastKey) return;
   lastKey = key;
   $('layer').innerHTML = '';
@@ -78,12 +79,19 @@ function render() {
     ? `<div class="confirm"><button class="yes" data-a="cancel-yes">대기 취소하기</button><button class="no2" data-a="cancel-no">계속 기다리기</button></div>`
     : `<button class="cancel" data-a="cancel">안 드시게 되면 대기 취소</button>`;
 
-  if (t.st === 'called') {
+  const callId = t.no + ':' + t.ca;
+  if (t.st === 'called' && viewMain !== callId) {
     $('layer').innerHTML = `<div class="call pulse"><div class="msg">들어오세요</div><div class="no">${esc(t.no)}</div>
       <div class="sub">입구에서 이 화면을 보여주세요 · ${esc(t.sz)}명<br>안 계시면 다음 손님이 먼저 들어가요</div>
-      <div class="clock" id="clk"></div></div>`;
+      <div class="clock" id="clk"></div>
+      <button class="swap" data-a="to-main">🏠 대기 현황 보기</button></div>`;
     tickClock();
     $('main').innerHTML = '';
+    return;
+  }
+  if (t.st === 'called') {
+    $('main').innerHTML = `<button class="callbar" data-a="to-call">🔴 지금 들어오세요! <b>${esc(t.no)}번</b><small>눌러서 호출 화면 보기</small></button>
+      <div class="tvs">${board(data.b, t.no)}</div>${cancelUI}`;
     return;
   }
   if (t.st === 'passed') {
@@ -170,6 +178,8 @@ document.addEventListener('click', async e => {
     try { got(await rpc('cancel_my_ticket', { p_secret: secret })); } catch (err) { $('off').hidden = false; }
     render();
   }
+  if (a === 'to-main') { viewMain = data.t.no + ':' + data.t.ca; render(); }
+  if (a === 'to-call') { viewMain = ''; render(); }
   if (a === 'sound') { unlockAudio(); setTimeout(() => { ding(1); lastKey = ''; render(); }, 150); }
   if (a === 'again') { fresh = true; render(); poll.start(); }
 });
