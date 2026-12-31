@@ -16,10 +16,7 @@ h4{margin:16px 0 8px;font-size:14px;color:var(--sub);font-weight:700}
 .q{list-style:none;margin:0;padding:0}
 .q li{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:8px;background:var(--card)}
 .q li.called{border-color:var(--yolk);background:#fff8e1}
-.q li.recent{background:var(--soft);border-color:var(--soft)}
-.q li.recent .n{font-size:26px;color:var(--sub)}
-.q li.recent .who{font-size:17px;color:var(--sub)}
-.b-undo{background:var(--ink);color:#fff;min-width:84px!important}
+.redo{margin:4px 2px 0;font-size:13px;color:var(--sub)}
 .q li.small{box-shadow:inset 5px 0 0 #2a62c9}
 .q li.cut{border:0;border-top:2px dashed var(--yolk);border-radius:0;justify-content:center;font-size:13px;color:var(--sub);padding:6px 0;margin:4px 0 10px;background:none}
 .n{font:400 32px/1 "Black Han Sans",sans-serif;min-width:1.8em}
@@ -100,11 +97,6 @@ function row(r) {
     <button class="b-pass" data-a="cancel" data-id="${r.id}">취소</button></li>`;
 }
 
-function doneRow(r) {
-  return `<li class="recent"><span class="n">${esc(r.no)}</span><span class="who">${r.st === 'done' ? '입장' : '취소'}${r.sh ? '<small class="sh">합석</small>' : ''}</span>
-    <button class="b-undo" data-a="undo" data-id="${r.id}">되돌리기</button></li>`;
-}
-
 function render() {
   const k = JSON.stringify([data, toast, last, needKey, busy, report]);
   if (k === lastKey) return;
@@ -120,7 +112,6 @@ function render() {
   if (!data) { $('main').innerHTML = '<p class="hint">불러오는 중…</p>'; return; }
   const rows = data.rows || [];
   const c = rows.filter(r => r.st === 'called');
-  const recent = rows.filter(r => (r.st === 'done' || r.st === 'cancelled') && r.pv).sort((a, b) => b.no - a.no);
   $('main').innerHTML = `
     <form class="callform" id="cf"><b>📣 번호로 호출</b>
       <div><input id="cn" type="number" inputmode="numeric" min="1" max="999" placeholder="번호" autocomplete="off"><button>호출</button></div>
@@ -129,7 +120,7 @@ function render() {
       ${toast ? `<div class="toast">${esc(toast)}</div>` : ''}</form>
     <h4>호출 중 · 들어오면 [입장] · 안 오면 [취소]</h4>
     <ul class="q">${c.map(row).join('') || '<li class="empty">호출 중인 번호가 없어요</li>'}</ul>
-    ${recent.length ? `<h4>방금 처리 · 잘못 눌렀으면 [되돌리기] (10분 동안)</h4><ul class="q">${recent.map(doneRow).join('')}</ul>` : ''}`;
+    <p class="redo">잘못 눌렀으면 번호를 다시 입력해 [호출]하면 돼요.</p>`;
 }
 
 function reportHtml() {
