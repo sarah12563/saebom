@@ -56,7 +56,7 @@ summary{cursor:pointer;color:var(--sub);font-size:15px;min-height:48px;display:f
 .callform div{display:flex;gap:8px}
 .callform input{flex:1;min-width:0;font:400 40px/1 "Black Han Sans",sans-serif;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px}
 .callform button{min-width:110px;border:0;border-radius:12px;background:var(--red);color:#fff;font:400 30px/1 "Black Han Sans",sans-serif;cursor:pointer;box-shadow:0 4px 0 #8f201b}
-.callform button.share{display:block;width:100%;margin-top:8px;min-height:52px;background:#eef3fd;color:#1d4fa8;border:1.5px solid #2a62c9;font:700 17px "Noto Sans KR",sans-serif;box-shadow:none}
+.callform button.share{display:block;width:100%;margin-top:8px;min-height:52px;background:#2a62c9;color:#fff;border:1.5px solid #1d4fa8;font:700 17px "Noto Sans KR",sans-serif;box-shadow:none}
 .callform small{display:block;color:var(--sub);font-size:13px;margin-top:6px}
 .who small.sh{background:#2a62c9;color:#fff;border-radius:6px;padding:2px 6px;font-size:13px;margin:0}
 .callform button:active{transform:translateY(3px);box-shadow:0 1px 0 #8f201b}
@@ -93,7 +93,6 @@ const ACT = { call: '다시 부름', done: '입장', cancel: '호출 취소' };
 function row(r) {
   return `<li class="called"><span class="n">${esc(r.no)}</span><span class="who">${r.sh ? '<small class="sh">합석</small>' : ''}</span>
     <button class="b-in big" data-a="done" data-id="${r.id}">입장</button>
-    <button class="b-pass" data-a="call" data-id="${r.id}">다시<br>부르기</button>
     <button class="b-pass" data-a="cancel" data-id="${r.id}">취소</button></li>`;
 }
 
@@ -120,8 +119,7 @@ function render() {
       <small>순서보다 먼저 부를 때만 [합석]을 누르세요. 손님 화면에 합석 안내 문구가 함께 보여요.</small>
       ${toast ? `<div class="toast">${esc(toast)}</div>` : ''}</form>
     ${last ? `<div class="undo"><span>방금: ${esc(last.no)}번 ${esc(last.label)}</span>${lastRow && lastRow.pv ? `<button data-a="undo" data-id="${last.id}">되돌리기</button>` : ''}</div>` : ''}
-    <div class="stat"><span>호출 중 <b>${c.length}</b>팀</span><span>입장 <b>${esc(data.done)}</b>팀</span></div>
-    <h4>호출 중 · 들어오면 [입장] · 안 오면 [다시 부르기]</h4>
+    <h4>호출 중 · 들어오면 [입장] · 안 오면 [취소]</h4>
     <ul class="q">${c.map(row).join('') || '<li class="empty">호출 중인 번호가 없어요</li>'}</ul>
     <details id="rd" ${openRep ? 'open' : ''}><summary>📊 날짜별 결산</summary>${reportHtml()}
       <button class="repbtn" data-rep="1">결산 새로 불러오기</button></details>`;
