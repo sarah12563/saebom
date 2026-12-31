@@ -38,6 +38,11 @@ h4{margin:16px 0 8px;font-size:14px;color:var(--sub);font-weight:700}
 details{margin-top:8px}
 summary{cursor:pointer;color:var(--sub);font-size:15px;min-height:48px;display:flex;align-items:center}
 .add{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.reg{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.reghd{display:flex;justify-content:space-between;align-items:baseline}.reghd b{font-size:18px}
+.reghd em{font:400 30px/1 "Black Han Sans",sans-serif;font-style:normal;color:var(--red)}
+.reg small{color:var(--sub);font-size:13px}
+.reg .add button{border-style:solid;background:var(--soft);min-height:56px;font-size:18px}
 .add button{min-height:52px;border-radius:10px;border:1.5px dashed var(--line);background:transparent;font-weight:700;cursor:pointer;font-size:16px}
 .toast{font-size:16px;background:var(--ink);color:#fff;border-radius:10px;padding:10px 12px;margin-top:8px;font-weight:700}
 .undo{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:12px;padding:6px 6px 6px 12px;margin-bottom:12px;font-size:14px}
@@ -46,6 +51,15 @@ summary{cursor:pointer;color:var(--sub);font-size:15px;min-height:48px;display:f
 .foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:28px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--sub)}
 .foot button{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:transparent;padding:0 12px;cursor:pointer;font-weight:700}
 .closed{background:var(--red);color:#fff;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:700;text-align:center}
+.callform{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.callform b{font-size:18px;display:block;margin-bottom:8px}
+.callform div{display:flex;gap:8px}
+.callform input{flex:1;min-width:0;font:400 40px/1 "Black Han Sans",sans-serif;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px}
+.callform button{min-width:110px;border:0;border-radius:12px;background:var(--red);color:#fff;font:400 30px/1 "Black Han Sans",sans-serif;cursor:pointer;box-shadow:0 4px 0 #8f201b}
+.callform button.share{display:block;width:100%;margin-top:8px;min-height:52px;background:#eef3fd;color:#1d4fa8;border:1.5px solid #2a62c9;font:700 17px "Noto Sans KR",sans-serif;box-shadow:none}
+.callform small{display:block;color:var(--sub);font-size:13px;margin-top:6px}
+.who small.sh{background:#2a62c9;color:#fff;border-radius:6px;padding:2px 6px;font-size:13px;margin:0}
+.callform button:active{transform:translateY(3px);box-shadow:0 1px 0 #8f201b}
 .keyform input{width:100%;font-size:16px;padding:12px;border-radius:10px;border:1.5px solid var(--line);margin:8px 0}
 .rep{width:100%;border-collapse:collapse;margin:8px 0;font-size:15px;text-align:center}
 .rep th,.rep td{border-bottom:1px solid var(--line);padding:8px 4px}
@@ -65,7 +79,7 @@ summary{cursor:pointer;color:var(--sub);font-size:15px;min-height:48px;display:f
 <script src="../common.js"></script>
 <script>
 {
-const { NEAR, rpc, poller, keepAwake, esc, store } = SB;
+const { rpc, poller, keepAwake, esc, store } = SB;
 const $ = id => document.getElementById(id);
 
 // 직원 링크(…/staff/#key=…)로 처음 열면 키를 저장하고 주소에서 지운다.
@@ -73,23 +87,21 @@ const m = location.hash.match(/key=([A-Za-z0-9]+)/);
 if (m) { store.set('sb_staff_key', m[1]); history.replaceState(null, '', location.pathname); }
 let key = store.get('sb_staff_key');
 
-let data = null, toast = '', last = null, openPass = false, openAdd = false, needKey = !key, busy = false, lastKey = '', report = null, openRep = false, openMore = false;
-const ACT = { call: '부름', done: '입장', pass: '안 옴' };
-
-function ahead(r, rows) { return rows.filter(x => x.no < r.no && (x.st === 'waiting' || x.st === 'called')).length; }
+let data = null, toast = '', last = null, needKey = !key, busy = false, lastKey = '', report = null, openRep = false, openMore = false;
+const ACT = { call: '다시 부름', done: '입장', cancel: '호출 취소' };
 
 function row(r) {
-  const c = r.st === 'called';
-  const btns = c
-    ? `<button class="b-in big" data-a="done" data-id="${r.id}">입장</button><button class="b-pass" data-a="call" data-id="${r.id}">다시<br>부르기</button><button class="b-pass" data-a="pass" data-id="${r.id}">안 옴</button>`
-    : `<button class="b-in big" data-a="done" data-id="${r.id}">입장</button><button class="b-pass" data-a="call" data-id="${r.id}">다시<br>부르기</button>`;
-  return `<li class="${c ? 'called' : ''}"><span class="n">${esc(r.no)}</span>
-    <span class="who">${esc(r.sz)}명</span>${btns}</li>`;
+  return `<li class="called"><span class="n">${esc(r.no)}</span><span class="who">${r.sh ? '<small class="sh">합석</small>' : ''}</span>
+    <button class="b-in big" data-a="done" data-id="${r.id}">입장</button>
+    <button class="b-pass" data-a="call" data-id="${r.id}">다시<br>부르기</button>
+    <button class="b-pass" data-a="cancel" data-id="${r.id}">취소</button></li>`;
 }
 
 function render() {
   const k = JSON.stringify([data, toast, last, needKey, busy, report]);
   if (k === lastKey) return;
+  // 번호 입력 중에는 다시 그리지 않는다(입력이 지워지지 않게)
+  if (document.activeElement && document.activeElement.id === 'cn' && $('cn').value && lastKey) return;
   lastKey = k;
   if (!SB.ready) { $('main').innerHTML = '<p class="notice">config.js에 Supabase 주소와 키를 먼저 넣어 주세요.</p>'; return; }
   if (needKey) {
@@ -99,40 +111,28 @@ function render() {
   }
   if (!data) { $('main').innerHTML = '<p class="hint">불러오는 중…</p>'; return; }
   const rows = data.rows || [];
-  const w = rows.filter(r => r.st === 'waiting'), c = rows.filter(r => r.st === 'called'), p = rows.filter(r => r.st === 'passed');
-  const people = w.reduce((a, r) => a + r.sz, 0);
+  const c = rows.filter(r => r.st === 'called');
   const lastRow = last && rows.find(r => r.id === last.id);
-  const nx = w[0];
   $('main').innerHTML = `
-    ${data.acc ? '' : '<div class="closed">지금 접수 마감 상태예요 (손님 QR 발급 안 됨)</div>'}
-    <div class="stat"><span>대기 <b>${w.length}</b>팀 · ${people}명</span><span>입장 <b>${esc(data.done)}</b>팀</span></div>
+    <form class="callform" id="cf"><b>📣 번호로 호출</b>
+      <div><input id="cn" type="number" inputmode="numeric" min="1" max="999" placeholder="번호" autocomplete="off"><button>호출</button></div>
+      <button class="share" data-share="1">🪑 1~2인 합석으로 먼저 호출</button>
+      <small>순서보다 먼저 부를 때만 [합석]을 누르세요. 손님 화면에 합석 안내 문구가 함께 보여요.</small>
+      ${toast ? `<div class="toast">${esc(toast)}</div>` : ''}</form>
     ${last ? `<div class="undo"><span>방금: ${esc(last.no)}번 ${esc(last.label)}</span>${lastRow && lastRow.pv ? `<button data-a="undo" data-id="${last.id}">되돌리기</button>` : ''}</div>` : ''}
-    ${nx ? `<button class="bignext" data-a="call" data-id="${nx.id}">📣 다음 팀 부르기<small>${esc(nx.no)}번 · ${esc(nx.sz)}명</small></button>`
-         : `<div class="bignext off">대기 중인 팀이 없어요</div>`}
-    <h4>가게 안 대기 ${c.length}팀 · 자리 나면 [입장] · 안 오면 [안 옴]</h4>
-    <ul class="q">${c.map(row).join('') || '<li class="empty">부른 팀이 없어요</li>'}</ul>
-    <h4>대기 목록 · 번호를 누르면 그 팀을 먼저 불러요 <span style="font-weight:500">(파란색 = 1~2명, 합석용)</span></h4>
-    <div class="chips">${w.map(r => `<button class="chip ${r.sz <= 2 ? 'small' : ''}" data-a="call" data-id="${r.id}">${esc(r.no)}<small>${esc(r.sz)}명${r.src === 'staff' ? '·종이' : ''}</small></button>`).join('') || '<span class="hint">없음</span>'}</div>
-    <details id="ad" ${openAdd ? 'open' : ''}><summary>📝 폰 없는 손님 번호 주기</summary>
-      <div class="add">${[1,2,3,4,5,6,7,8].map(n => `<button data-add="${n}">${n}명</button>`).join('')}</div>
-      ${toast ? `<div class="toast">${esc(toast)}</div>` : ''}</details>
-    <details id="md" ${openMore ? 'open' : ''}><summary>⚙️ 더보기 (안 온 팀 ${p.length} · 접수 마감 · 결산)</summary>
-      <h4>안 온 팀 · 늦게 오면 [입장]</h4>
-      <ul class="q">${p.map(row).join('') || '<li class="empty">없음</li>'}</ul>
-      <div class="foot"><span>손님 접수: <b>${data.acc ? '받는 중' : '마감'}</b></span>
-        <button data-acc="${data.acc ? 0 : 1}">${data.acc ? '접수 마감하기' : '접수 다시 받기'}</button></div>
-      <details id="rd" ${openRep ? 'open' : ''}><summary>📊 날짜별 결산</summary>${reportHtml()}
-        <button class="repbtn" data-rep="1">결산 새로 불러오기</button></details></details>`;
+    <div class="stat"><span>호출 중 <b>${c.length}</b>팀</span><span>입장 <b>${esc(data.done)}</b>팀</span></div>
+    <h4>호출 중 · 들어오면 [입장] · 안 오면 [다시 부르기]</h4>
+    <ul class="q">${c.map(row).join('') || '<li class="empty">호출 중인 번호가 없어요</li>'}</ul>
+    <details id="rd" ${openRep ? 'open' : ''}><summary>📊 날짜별 결산</summary>${reportHtml()}
+      <button class="repbtn" data-rep="1">결산 새로 불러오기</button></details>`;
 }
 
 function reportHtml() {
   if (!report) return '<p class="hint">불러오는 중…</p>';
   if (!report.length) return '<p class="hint">아직 기록이 없어요.</p>';
   const md = d => { const [, m, dd] = String(d).split('-'); return `${+m}/${+dd}`; };
-  return `<table class="rep"><tr><th></th><th>입장</th><th>패스</th><th>취소</th><th>전체</th></tr>${report.map(r => `<tr>
-    <th>${esc(md(r.day))}</th><td>${esc(r.in_t)}팀<small>${esc(r.in_p)}명</small></td><td>${esc(r.pass_t)}팀<small>${esc(r.pass_p)}명</small></td>
-    <td>${esc(r.cancel_t)}팀<small>${esc(r.cancel_p)}명</small></td><td>${esc(r.all_t)}팀<small>${esc(r.all_p)}명</small></td></tr>`).join('')}</table>
-    <p class="hint">패스 = 불렀는데 끝까지 안 온 팀. 패스 후 다시 와서 입장하면 입장으로 셉니다.${report.some(r => r.left_t) ? ' 아직 대기 중인 팀은 표에 따로 없어요(전체에는 포함).' : ''}</p>`;
+  return `<table class="rep"><tr><th></th><th>호출한 번호</th><th>입장</th></tr>${report.map(r => `<tr>
+    <th>${esc(md(r.day))}</th><td>${esc(r.all_t - r.cancel_t)}팀</td><td>${esc(r.in_t)}팀</td></tr>`).join('')}</table>`;
 }
 
 function got(res) { data = res; $('off').hidden = true; render(); }
@@ -148,9 +148,6 @@ const poll = poller(async () => {
 });
 
 document.addEventListener('toggle', e => {
-  if (e.target.id === 'pd') openPass = e.target.open;
-  if (e.target.id === 'ad') openAdd = e.target.open;
-  if (e.target.id === 'md') openMore = e.target.open;
   if (e.target.id === 'rd') { openRep = e.target.open; if (openRep) loadReport(); }
 }, true);
 
@@ -159,15 +156,33 @@ async function loadReport() {
   render();
 }
 
-document.addEventListener('submit', e => {
+document.addEventListener('submit', async e => {
   e.preventDefault();
-  const v = ($('ki').value || '').trim().replace(/[^A-Za-z0-9]/g, '');
-  if (!v) return;
-  key = v; store.set('sb_staff_key', v); needKey = false; render(); poll.start(); keepAwake(true);
+  if (e.target.id === 'kf') {
+    const v = ($('ki').value || '').trim().replace(/[^A-Za-z0-9]/g, '');
+    if (!v) return;
+    key = v; store.set('sb_staff_key', v); needKey = false; render(); poll.start(); keepAwake(true);
+    return;
+  }
+  if (e.target.id === 'cf') {
+    const n = parseInt(($('cn').value || '').trim(), 10);
+    if (!(n >= 1 && n <= 999)) { toast = '번호를 넣어 주세요'; lastKey = ''; render(); return; }
+    if (busy) return;
+    busy = true;
+    try {
+      const share = !!(e.submitter && e.submitter.dataset.share);
+      const res = await rpc('staff_call_no', { p_key: key, p_no: n, p_share: share });
+      const r = (res.rows || []).find(x => x.no === n);
+      toast = `${n}번 ${share ? '합석으로 ' : ''}호출했어요`; last = r ? { id: r.id, no: n, label: '호출' } : null;
+      $('cn').value = ''; $('cn').blur(); got(res);
+    } catch (err) { fail(err); }
+    busy = false; lastKey = ''; render();
+  }
 });
 
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || busy || needKey) return;
+  if (b.closest('form')) return;
   busy = true;
   try {
     if (b.dataset.a) {
@@ -176,13 +191,8 @@ document.addEventListener('click', async e => {
       const res = await rpc('staff_act', { p_key: key, p_id: id, p_action: a });
       last = a === 'undo' ? null : { id, no: r ? r.no : '', label: ACT[a] };
       toast = ''; got(res);
-    } else if (b.dataset.add) {
-      const res = await rpc('staff_issue', { p_key: key, p_size: +b.dataset.add });
-      toast = `${res.no}번 발급 — 종이에 적어 드리세요`; last = null; got(res.list);
     } else if (b.dataset.rep) {
       report = null; render(); busy = false; await loadReport(); return;
-    } else if (b.dataset.acc) {
-      got(await rpc('staff_set_accepting', { p_key: key, p_on: b.dataset.acc === '1' }));
     }
   } catch (err) { fail(err); }
   busy = false; render();
