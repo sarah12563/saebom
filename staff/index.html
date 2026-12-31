@@ -129,9 +129,7 @@ function render() {
       ${toast ? `<div class="toast">${esc(toast)}</div>` : ''}</form>
     <h4>호출 중 · 들어오면 [입장] · 안 오면 [취소]</h4>
     <ul class="q">${c.map(row).join('') || '<li class="empty">호출 중인 번호가 없어요</li>'}</ul>
-    ${recent.length ? `<h4>방금 처리 · 잘못 눌렀으면 [되돌리기] (10분 동안)</h4><ul class="q">${recent.map(doneRow).join('')}</ul>` : ''}
-    <details id="rd" ${openRep ? 'open' : ''}><summary>📊 날짜별 결산</summary>${reportHtml()}
-      <button class="repbtn" data-rep="1">결산 새로 불러오기</button></details>`;
+    ${recent.length ? `<h4>방금 처리 · 잘못 눌렀으면 [되돌리기] (10분 동안)</h4><ul class="q">${recent.map(doneRow).join('')}</ul>` : ''}`;
 }
 
 function reportHtml() {
