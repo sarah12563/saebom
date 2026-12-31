@@ -8,200 +8,68 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<style>
+.tvs .entered{background:#ffffff14;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:17px;font-weight:700}
+.tvs .entered b{display:inline;font:400 30px/1 "Black Han Sans",sans-serif;margin-right:2px}
+#called i{font:400 26px/1.2 "Black Han Sans",sans-serif;opacity:1}
+.sharenote{margin:8px 0 0;font-size:12px;opacity:.9;line-height:1.45}
+.sharenote span{font-weight:700}
+.main-rule{margin-top:16px}
+.body>.rule{margin-top:16px}
+</style>
 </head>
 <body>
 <div class="app">
   <header class="top">
     <div><h1>새봄떡국국수</h1><small>27년 정미년 늘 웃음과 평안이 함께하길 바랍니다.</small></div>
-    <div id="badge"></div>
   </header>
-  <details class="rulebox" id="rulebox" hidden><summary>📋 이용 안내 <span>눌러서 보기</span></summary><div id="rulebody"></div></details>
-  <main class="body" id="main"><p class="hint">불러오는 중…</p></main>
+  <main class="body">
+    <div class="tvs">
+      <div class="entered" id="entered">불러오는 중…</div>
+      <div class="col"><b>식당 앞에서 대기해 주세요</b><div class="nums" id="called"></div>
+        <p class="sharenote" id="sharenote" hidden><span id="shareno"></span><br>자리 사정으로 합석 가능한 1~2인 손님을 먼저 모셨어요. 다른 분들 순서는 그대로예요.</p></div>
+    </div>
+    <div class="rule"><b>📋 이용 안내</b><ol>
+      <li>★★★ 식당 앞 명단에 작성한 <b style="display:inline">내 번호를 꼭!! 기억</b>해 주세요.</li>
+      <li>내 번호가 <b style="display:inline">'식당 앞에서 대기'</b>에 보이면 식당 앞으로 와서 기다려 주세요. 불렀을 때 안 계시면 <b style="display:inline">다음 손님을 호출</b>합니다.</li>
+      <li>★★★ 안 드시게 되면 꼭!! <b style="display:inline">명단에서 지워주시길</b> 부탁드려요.</li>
+      <li>내부가 협소해 합석 요청드릴 수 있습니다. (예시: 6인석은 2인+1인 또는 2인+2인, 4인석은 1인+1인) <b style="display:inline">합석이 괜찮으시면 명단에 체크</b>해 주세요. 이때는 순서보다 먼저 부를 수 있습니다.</li>
+      <li><b style="display:inline">포장</b>은 명단 작성 없이, 식당 안 직원에게 메뉴를 말씀해 주세요. 명단 작성하셨다면 꼭 지워주세요.</li>
+      <li>이 화면은 <b style="display:inline">5초마다 저절로</b> 바뀌어요. 잦은 새로고침은 지양 부탁드립니다.</li></ol></div>
+  </main>
 </div>
-<div id="layer"></div>
 <div id="off" class="offline" hidden>연결 확인 중…</div>
 
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
 {
-const { NEAR, FAR, rpc, poller, ding, unlockAudio, keepAwake, esc, store, board } = SB;
+const { rpc, poller, esc } = SB;
 const $ = id => document.getElementById(id);
-const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
-
-let secret = store.get('sb_secret');
-if (!secret) {
-  const a = new Uint8Array(16); crypto.getRandomValues(a);
-  secret = Array.from(a, x => x.toString(16).padStart(2, '0')).join('');
-  store.set('sb_secret', secret);
+let last = '';
+const list = (n, empty) => n && n.length ? n.map(x => `<span>${esc(x)}</span>`).join('') : `<i>${empty}</i>`;
+function show(b) {
+  b = b || {};
+  const k = JSON.stringify(b);
+  if (k === last) return;
+  last = k;
+  const reg = b.called || [], share = b.share || [];
+  // 몇 번까지 입장: 순서대로 부른 번호 중 가장 작은 번호 바로 앞 (부른 번호가 없으면 마지막으로 부른 번호)
+  const upto = reg.length ? Math.min(...reg) - 1 : b.top;
+  $('entered').innerHTML = upto >= 100 ? `<b>${esc(upto)}</b>번까지 입장했어요` : '곧 101번부터 입장을 시작해요';
+  const all = reg.concat(share).sort((x, y) => x - y);
+  $('called').innerHTML = list(all, '잠시만 기다려 주세요');
+  $('sharenote').hidden = !share.length;
+  $('shareno').textContent = share.map(x => x + '번').join(', ');
 }
-
-let data = null;        // get_my_ticket 결과
-let asking = false;     // 취소 확인 중
-let fresh = false;      // 취소 후 새 번호 받기 화면
-let busy = false;
-let lastKey = '';
-// 호출 소리: 손님이 화면을 누를 때까지(최대 3분) 8초마다 다시 울린다.
-let ringing = false, ringAt = 0;
-setInterval(() => {
-  if (!ringing || document.hidden) return;
-  if (Date.now() - ringAt > 180000) { ringing = false; return; }
-  ding(3);
-}, 8000);
-addEventListener('pointerdown', () => { ringing = false; }, { passive: true });
-let viewMain = '';     // 호출 중 '대기 현황 보기'를 누른 호출(번호:호출시각). 새로 부르면 다시 빨간 화면.
-
-const RULES = `<div class="rule"><b>번호 받기 전에 꼭 읽어 주세요</b><ol>
-  <li><b style="display:inline">내 앞 대기가 ${NEAR}팀이 되면</b> 가게 앞으로 와서 기다려 주세요. 미리 식사 주문을 받습니다.</li>
-  <li>불렀을 때 안 계시면 <b style="display:inline">다음 손님이 먼저 들어가요.</b> 늦게 오시면 더 기다리실 수 있어요.</li>
-  <li>안 드시게 되면 꼭!!! <b style="display:inline">[대기 취소]</b>를 눌러 주세요.</li>
-  <li>내부가 협소해 <b style="display:inline">1~2분은 합석</b>을 부탁드릴 수 있는 점 양해 부탁드려요. 이때는 순서보다 먼저 부를 수 있어요.</li>
-  <li><b style="display:inline">포장</b>은 번호 없이 가게 안 직원에게 메뉴를 말씀해 주세요.</li>
-  <li>창을 닫았어도 <b style="display:inline">같은 폰 카메라로 QR을 다시 찍으면 내 번호가 그대로</b> 나와요. 단, 창이 닫혀 있는 동안에는 알림이 오지 않아요.</li></ol></div>`;
-
-$('rulebody').innerHTML = RULES.replace('<b>번호 받기 전에 꼭 읽어 주세요</b>', '');
-
-function render() {
-  const t = data && data.t;
-  const key = JSON.stringify([data, asking, fresh, busy, SB.audioOn(), viewMain]);
-  if (key === lastKey) return;
-  lastKey = key;
-  $('layer').innerHTML = '';
-  $('badge').innerHTML = '';
-
-  $('rulebox').hidden = true;
-  if (!SB.ready) { $('main').innerHTML = '<p class="notice">아직 준비 중이에요. 직원에게 말씀해 주세요.</p>'; return; }
-  if (!data) { $('main').innerHTML = '<p class="hint">불러오는 중…</p>'; return; }
-
-  const active = t && !(fresh && (t.st === 'cancelled' || t.st === 'done'));
-  $('rulebox').hidden = !active;
-  if (!active) {
-    if (!data.acc) { $('main').innerHTML = RULES.replace('<b>번호 받기 전에 꼭 읽어 주세요</b>', '<b>안내</b>') + '<p class="notice">지금은 대기 접수를 받지 않아요.<br>가게 직원에게 문의해 주세요.</p>'; return; }
-    $('main').innerHTML = RULES + `<p class="q1">몇 분이세요? <small>누르면 바로 번호가 나와요</small></p>
-      <div class="seg">${[1,2,3,4,5,6,7,8].map(k => `<button data-size="${k}" ${busy ? 'disabled' : ''}>${k}</button>`).join('')}</div>`;
-    return;
-  }
-
-  const near = t.st === 'waiting' && t.ah <= NEAR;
-  $('badge').innerHTML = `<div class="myno ${near || t.st === 'called' ? 'hot' : ''}"><small>내 번호</small><b>${esc(t.no)}</b><small>${esc(t.sz)}명</small></div>`;
-  const cancelUI = asking
-    ? `<div class="confirm"><button class="yes" data-a="cancel-yes">대기 취소하기</button><button class="no2" data-a="cancel-no">계속 기다리기</button></div>`
-    : `<button class="cancel" data-a="cancel">안 드시게 되면 대기 취소</button>`;
-
-  const callId = t.no + ':' + t.ca;
-  if (t.st === 'called' && viewMain !== callId) {
-    $('layer').innerHTML = `<div class="call pulse"><div class="msg">지금 가게 안으로<br>들어오세요</div><div class="no">${esc(t.no)}</div>
-      <div class="sub">입구에서 이 화면을 보여주세요 · ${esc(t.sz)}명<br>안 계시면 다음 손님이 먼저 들어가요</div>
-      <div class="clock" id="clk"></div>
-      <div class="sub" style="opacity:.8">화면을 한 번 누르면 소리가 멈춰요</div>
-      <button class="swap" data-a="to-main">🏠 대기 현황 보기</button></div>`;
-    tickClock();
-    $('main').innerHTML = '';
-    return;
-  }
-  if (t.st === 'called') {
-    $('main').innerHTML = `<button class="callbar" data-a="to-call">🔴 지금 가게 안으로 들어오세요! <b>${esc(t.no)}번</b><small>눌러서 호출 화면 보기</small></button>
-      <div class="tvs">${board(data.b, t.no)}</div>${cancelUI}`;
-    return;
-  }
-  if (t.st === 'passed') {
-    $('main').innerHTML = `<div class="done"><div class="t">순서가 지나갔어요</div><div class="no">${esc(t.no)}</div>
-      <p>가게 앞에서 직원에게 이 번호를 보여주세요.<br>자리가 나는 대로 안내해 드려요.</p></div>
-      <p class="reqr">📌 창을 닫았다면 같은 폰 카메라로 QR을 다시 찍으세요 — 내 번호가 그대로 나와요.</p>${cancelUI}`;
-    return;
-  }
-  if (t.st === 'done') {
-    $('main').innerHTML = `<div class="done"><div class="t">어서 오세요!</div><p>새해 복 많이 받으세요.</p></div><button class="cancel" data-a="again">새로 줄서기 (다시 번호 받기)</button>`;
-    return;
-  }
-  if (t.st === 'cancelled') {
-    $('main').innerHTML = `<div class="done"><div class="t">대기가 취소됐어요</div><div class="no" style="opacity:.4">${esc(t.no)}</div>
-      <p>다음에 또 찾아 주세요.</p></div><button class="cancel" data-a="again">다시 번호 받기</button>`;
-    return;
-  }
-  // waiting
-  const soundBtn = SB.audioOn() ? '' : `<button class="soundbar" data-a="sound">🔔 여기를 눌러 알림 소리 켜기<small>안 누르면 차례가 와도 소리가 나지 않아요</small></button>`;
-  $('main').innerHTML = `
-    ${soundBtn}
-    ${near ? `<div class="nearbar">곧 차례예요!<br>가게 앞으로 와 주세요<small>미리 주문을 받아 드려요. 불렀을 때 안 계시면 다음 손님이 먼저 들어가요.</small></div>` : ''}
-    <div class="tvs">${board(data.b, t.no)}</div>
-    <div class="ahead">내 앞 <b>${esc(t.ah)}</b>팀</div>
-    ${near ? '' : `<p class="hint">내 앞이 ${NEAR}팀이 되면 위에 노란 알림이 뜨고 소리가 나요. 이 화면을 켜 두세요. 소리를 크게 해 두세요. (아이폰은 진동이 지원되지 않아요)</p>`}
-    <p class="reqr">📌 이 창을 닫으면 알림이 오지 않아요. 닫았다면 <b>같은 폰 카메라로 QR을 다시 찍으세요</b> — 내 번호가 그대로 나와요.</p>
-    ${!near && t.sz <= 2 ? `<p class="hint"><b>1~2분은 합석으로 먼저 부를 수 있어요.</b> 가게 가까이 계셔 주세요.</p>` : ''}
-    ${cancelUI}`;
-}
-
-function tickClock() {
-  const c = $('clk');
-  if (c) c.textContent = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-setInterval(tickClock, 1000);
-
-// 알림: 곧 차례(1회), 호출(호출 시각이 바뀔 때마다 = 재호출 포함)
-function alerts() {
-  const t = data && data.t;
-  if (!t) return;
-  const id = today() + ':' + t.no;
-  if (t.st === 'waiting' && t.ah <= NEAR && store.get('sb_near') !== id) {
-    store.set('sb_near', id); ding(1);
-  }
-  if (t.st === 'called' && t.ca && store.get('sb_called') !== id + ':' + t.ca) {
-    store.set('sb_called', id + ':' + t.ca); ding(3);
-    ringing = true; ringAt = Date.now();
-  }
-  if (t.st !== 'called') ringing = false;
-  keepAwake((t.st === 'waiting' && t.ah <= NEAR) || t.st === 'called' || t.st === 'passed');
-}
-
-function interval() {
-  const t = data && data.t;
-  if (!t || (fresh && (t.st === 'cancelled' || t.st === 'done'))) return data && !data.acc ? 30000 : 0;
-  if (t.st === 'done' || t.st === 'cancelled') return 0;
-  if (t.st === 'waiting' && t.ah > FAR) return 10000;
-  return 3000;
-}
-
-function got(res) {
-  data = res; $('off').hidden = true;
-  alerts(); render();
-}
-
+if (!SB.ready) $('entered').textContent = '준비 중이에요';
 const poll = poller(async () => {
   if (!SB.ready) return 0;
-  try { got(await rpc('get_my_ticket', { p_secret: secret })); }
-  catch (e) { $('off').hidden = false; return 5000; }
-  return interval();
+  try { show(await rpc('get_board', {})); $('off').hidden = true; }
+  catch (e) { $('off').hidden = false; }
+  return 5000;
 });
-
-document.addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const a = b.dataset.a;
-  if (b.dataset.size) {
-    if (busy) return;
-    unlockAudio();
-    busy = true; render();
-    try { fresh = false; got(await rpc('issue_ticket', { p_size: +b.dataset.size, p_secret: secret })); }
-    catch (err) { $('off').hidden = false; }
-    busy = false; render(); poll.start();
-  }
-  if (a === 'cancel') { asking = true; render(); }
-  if (a === 'cancel-no') { asking = false; render(); }
-  if (a === 'cancel-yes') {
-    asking = false;
-    try { got(await rpc('cancel_my_ticket', { p_secret: secret })); } catch (err) { $('off').hidden = false; }
-    render();
-  }
-  if (a === 'to-main') { viewMain = data.t.no + ':' + data.t.ca; render(); }
-  if (a === 'to-call') { viewMain = ''; render(); }
-  if (a === 'sound') { unlockAudio(); setTimeout(() => { ding(1); lastKey = ''; render(); }, 150); }
-  if (a === 'again') { fresh = true; render(); poll.start(); }
-});
-
-render();
 poll.start();
-// 다른 앱에 다녀오면 소리가 잠길 수 있어, 돌아올 때 다시 확인
-document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { lastKey = ''; render(); }, 300); });
 }
 </script>
 </body>

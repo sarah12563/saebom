@@ -105,7 +105,6 @@ window.SB = (() => {
     ? list.map(n => `<span class="${n === mine ? 'me' : ''}">${esc(n)}</span>`).join('')
     : '<i>—</i>';
   // 현황판: 가게 안으로 들어올 번호(호출됨) / 가게 앞에서 기다릴 번호(곧 차례)
-  const board = (b, mine) => `<div class="col"><b>지금 가게 안으로 들어오세요</b><p class="sub2">번호 화면을 직원에게 보여주세요</p><div class="nums">${nums(b && b.called, mine)}</div></div>
-    <div class="next"><b>곧 차례! 가게 앞에서 기다려 주세요</b><div class="nums">${nums(b && b.next, mine)}</div></div>`;
+  const board = (b, mine) => `<div class="col"><b>지금 식당 안으로 들어오세요</b><p class="sub2">번호 화면을 직원에게 보여주세요</p><div class="nums">${nums(b && b.called, mine)}</div></div>`;
   return { cfg, ready, NEAR, FAR, rpc, poller, ding, unlockAudio, audioOn, keepAwake, esc, store, board };
 })();
