@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../style.css">
 <style>
 .stat{display:flex;gap:8px;margin-bottom:12px;font-size:15px}
-.stat span{flex:1;background:var(--soft);border-radius:12px;padding:8px;text-align:center}
+.stat span{flex:1;background:var(--soft);border-radius:12px;padding:8px;text-align:center;white-space:nowrap}
 .stat b{font-size:22px;margin-right:2px}
 h4{margin:16px 0 8px;font-size:14px;color:var(--sub);font-weight:700}
 .q{list-style:none;margin:0;padding:0}
@@ -24,7 +24,16 @@ h4{margin:16px 0 8px;font-size:14px;color:var(--sub);font-weight:700}
 .q button{min-height:48px;min-width:56px;padding:0 10px;border-radius:10px;border:0;font-weight:700;cursor:pointer;font-size:16px}
 .b-call{background:var(--ink);color:#fff}
 .b-in{background:var(--ok);color:#fff}
-.b-pass{background:var(--soft)}
+.b-pass{background:var(--soft);font-size:13px!important;line-height:1.15;min-width:52px!important}
+.q button.big{min-width:84px;font-size:18px}
+.bignext{display:block;width:100%;min-height:96px;border:0;border-radius:18px;background:var(--red);color:#fff;font:400 32px/1.2 "Black Han Sans",sans-serif;cursor:pointer;margin:4px 0 8px;box-shadow:0 4px 0 #8f201b}
+.bignext:active{transform:translateY(3px);box-shadow:0 1px 0 #8f201b}
+.bignext small{display:block;font:700 17px/1.4 "Noto Sans KR",sans-serif;opacity:.95}
+.bignext.off{background:var(--soft);color:var(--sub);box-shadow:none;display:flex;align-items:center;justify-content:center;font:700 17px "Noto Sans KR",sans-serif;min-height:64px}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.chip{min-height:56px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:400 22px/1 "Black Han Sans",sans-serif;cursor:pointer}
+.chip small{display:block;font:500 12px/1.3 "Noto Sans KR",sans-serif;color:var(--sub);margin-top:3px}
+.chip.small{border-color:#2a62c9;background:#eef3fd}
 .empty{color:var(--sub);justify-content:center;font-size:14px}
 details{margin-top:8px}
 summary{cursor:pointer;color:var(--sub);font-size:15px;min-height:48px;display:flex;align-items:center}
@@ -64,18 +73,18 @@ const m = location.hash.match(/key=([A-Za-z0-9]+)/);
 if (m) { store.set('sb_staff_key', m[1]); history.replaceState(null, '', location.pathname); }
 let key = store.get('sb_staff_key');
 
-let data = null, toast = '', last = null, openPass = false, openAdd = false, needKey = !key, busy = false, lastKey = '', report = null, openRep = false;
-const ACT = { call: '호출', done: '입장', pass: '패스' };
+let data = null, toast = '', last = null, openPass = false, openAdd = false, needKey = !key, busy = false, lastKey = '', report = null, openRep = false, openMore = false;
+const ACT = { call: '부름', done: '입장', pass: '안 옴' };
 
 function ahead(r, rows) { return rows.filter(x => x.no < r.no && (x.st === 'waiting' || x.st === 'called')).length; }
 
 function row(r) {
-  const c = r.st === 'called', p = r.st === 'passed';
-  const btns = c ? `<button class="b-call" data-a="call" data-id="${r.id}">호출</button><button class="b-in" data-a="done" data-id="${r.id}">입장</button><button class="b-pass" data-a="pass" data-id="${r.id}">패스</button>`
-    : p ? `<button class="b-in" data-a="done" data-id="${r.id}">입장</button><button class="b-pass" data-a="call" data-id="${r.id}">재호출</button>`
-    : `<button class="b-call" data-a="call" data-id="${r.id}">호출</button>`;
-  return `<li class="${c ? 'called' : ''} ${r.sz <= 2 && r.st === 'waiting' ? 'small' : ''}"><span class="n">${esc(r.no)}</span>
-    <span class="who">${esc(r.sz)}명${r.src === 'staff' ? '<small>종이</small>' : ''}</span>${btns}</li>`;
+  const c = r.st === 'called';
+  const btns = c
+    ? `<button class="b-in big" data-a="done" data-id="${r.id}">입장</button><button class="b-pass" data-a="call" data-id="${r.id}">다시<br>부르기</button><button class="b-pass" data-a="pass" data-id="${r.id}">안 옴</button>`
+    : `<button class="b-in big" data-a="done" data-id="${r.id}">입장</button><button class="b-pass" data-a="call" data-id="${r.id}">다시<br>부르기</button>`;
+  return `<li class="${c ? 'called' : ''}"><span class="n">${esc(r.no)}</span>
+    <span class="who">${esc(r.sz)}명</span>${btns}</li>`;
 }
 
 function render() {
@@ -93,22 +102,27 @@ function render() {
   const w = rows.filter(r => r.st === 'waiting'), c = rows.filter(r => r.st === 'called'), p = rows.filter(r => r.st === 'passed');
   const people = w.reduce((a, r) => a + r.sz, 0);
   const lastRow = last && rows.find(r => r.id === last.id);
+  const nx = w[0];
   $('main').innerHTML = `
     ${data.acc ? '' : '<div class="closed">지금 접수 마감 상태예요 (손님 QR 발급 안 됨)</div>'}
-    <div class="stat"><span><b>${w.length}</b>팀 대기</span><span><b>${people}</b>명 대기</span><span><b>${esc(data.done)}</b>팀 입장</span></div>
+    <div class="stat"><span>대기 <b>${w.length}</b>팀 · ${people}명</span><span>입장 <b>${esc(data.done)}</b>팀</span></div>
     ${last ? `<div class="undo"><span>방금: ${esc(last.no)}번 ${esc(last.label)}</span>${lastRow && lastRow.pv ? `<button data-a="undo" data-id="${last.id}">되돌리기</button>` : ''}</div>` : ''}
-    ${c.length ? `<h4>호출함 (가게 안 대기 ${c.length}팀) · 자리 나면 입장 · 안 오면 패스</h4><ul class="q">${c.map(row).join('')}</ul>` : ''}
-    <h4>대기 중 <span style="font-weight:500">· 파란 줄 = 1~2명(합석 가능)</span></h4>
-    <ul class="q">${w.map((r, i) => row(r) + (ahead(r, rows) <= NEAR && w[i + 1] && ahead(w[i + 1], rows) > NEAR
-        ? '<li class="cut">↑ 가게 앞 대기 안내됨 · ↓ 아직 멀리 있을 수 있음</li>' : '')).join('') || '<li class="empty">대기 중인 팀이 없어요</li>'}</ul>
-    <details id="pd" ${openPass ? 'open' : ''}><summary>패스된 번호 ${p.length}개</summary><ul class="q">${p.map(row).join('') || '<li class="empty">없음</li>'}</ul></details>
-    <details id="ad" ${openAdd ? 'open' : ''}><summary>폰 없는 손님 직접 등록</summary>
+    ${nx ? `<button class="bignext" data-a="call" data-id="${nx.id}">📣 다음 팀 부르기<small>${esc(nx.no)}번 · ${esc(nx.sz)}명</small></button>`
+         : `<div class="bignext off">대기 중인 팀이 없어요</div>`}
+    <h4>가게 안 대기 ${c.length}팀 · 자리 나면 [입장] · 안 오면 [안 옴]</h4>
+    <ul class="q">${c.map(row).join('') || '<li class="empty">부른 팀이 없어요</li>'}</ul>
+    <h4>대기 목록 · 번호를 누르면 그 팀을 먼저 불러요 <span style="font-weight:500">(파란색 = 1~2명, 합석용)</span></h4>
+    <div class="chips">${w.map(r => `<button class="chip ${r.sz <= 2 ? 'small' : ''}" data-a="call" data-id="${r.id}">${esc(r.no)}<small>${esc(r.sz)}명${r.src === 'staff' ? '·종이' : ''}</small></button>`).join('') || '<span class="hint">없음</span>'}</div>
+    <details id="ad" ${openAdd ? 'open' : ''}><summary>📝 폰 없는 손님 번호 주기</summary>
       <div class="add">${[1,2,3,4,5,6,7,8].map(n => `<button data-add="${n}">${n}명</button>`).join('')}</div>
       ${toast ? `<div class="toast">${esc(toast)}</div>` : ''}</details>
-    <div class="foot"><span>손님 접수: <b>${data.acc ? '받는 중' : '마감'}</b></span>
-      <button data-acc="${data.acc ? 0 : 1}">${data.acc ? '접수 마감하기' : '접수 다시 받기'}</button></div>
-    <details id="rd" ${openRep ? 'open' : ''}><summary>📊 날짜별 결산</summary>${reportHtml()}
-      <button class="repbtn" data-rep="1">결산 새로 불러오기</button></details>`;
+    <details id="md" ${openMore ? 'open' : ''}><summary>⚙️ 더보기 (안 온 팀 ${p.length} · 접수 마감 · 결산)</summary>
+      <h4>안 온 팀 · 늦게 오면 [입장]</h4>
+      <ul class="q">${p.map(row).join('') || '<li class="empty">없음</li>'}</ul>
+      <div class="foot"><span>손님 접수: <b>${data.acc ? '받는 중' : '마감'}</b></span>
+        <button data-acc="${data.acc ? 0 : 1}">${data.acc ? '접수 마감하기' : '접수 다시 받기'}</button></div>
+      <details id="rd" ${openRep ? 'open' : ''}><summary>📊 날짜별 결산</summary>${reportHtml()}
+        <button class="repbtn" data-rep="1">결산 새로 불러오기</button></details></details>`;
 }
 
 function reportHtml() {
@@ -136,6 +150,7 @@ const poll = poller(async () => {
 document.addEventListener('toggle', e => {
   if (e.target.id === 'pd') openPass = e.target.open;
   if (e.target.id === 'ad') openAdd = e.target.open;
+  if (e.target.id === 'md') openMore = e.target.open;
   if (e.target.id === 'rd') { openRep = e.target.open; if (openRep) loadReport(); }
 }, true);
 
